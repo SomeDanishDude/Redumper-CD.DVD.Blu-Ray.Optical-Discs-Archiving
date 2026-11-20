@@ -1,0 +1,522 @@
+================================================================================
+  DISC ARCHIVE  --  redumper front-end
+================================================================================
+
+  There is NOTHING to configure. Double-click RIP.bat and start feeding it
+  discs. It finds your drive, the disc type, and where to store everything
+  by itself.
+
+
+--------------------------------------------------------------------------------
+  ONE BUTTON
+--------------------------------------------------------------------------------
+
+  RIP.bat does everything. Insert a disc, press Enter to accept the name it
+  suggests, and walk away. It ejects when finished and waits for the next disc.
+  Press Q at the "waiting" or "disc name" prompt to stop.
+
+  For each disc it runs the whole pipeline by itself:
+
+     dump  ->  work out what the disc is  ->  recover damage (only if the
+     damage is real)  ->  split  ->  hash  ->  make a mountable .iso  ->
+     check the archive against its own hashes  ->  read the disc a SECOND
+     time and compare  ->  write the report  ->  update the index  ->  eject
+
+  You do not run anything else. When the session ends it tidies the index.
+
+  A few switches, if you want them:
+
+     RIP.bat -NoReadBack     skip the second physical read. This HALVES the
+                             time per disc. The read-back is the strongest
+                             check there is, but it does mean reading every
+                             disc twice - if you are working through a big
+                             stack and would rather have speed, use this.
+     RIP.bat -NoIso          do not write the convenience .iso
+     RIP.bat -Speed 4        force a slow read, for a disc you can SEE is in
+                             trouble (the default requests the drive's rated
+                             maximum: 24x CD, 8x DVD, 6x BD)
+     RIP.bat -Fragile        for a CRACKED disc: everything at minimum RPM and
+                             exactly one read. See A CRACKED DISC below.
+     RIP.bat -NoAutoSpeed    do not drop the speed automatically
+
+
+--------------------------------------------------------------------------------
+  READ SPEED, AND WHY IT DROPS BY ITSELF
+--------------------------------------------------------------------------------
+
+  The first pass explicitly requests a realistic full speed: 24x for a CD,
+  8x for a DVD, 6x for a Blu-ray. The explicit request matters - firmware
+  left to pick its own "optimal" speed often chooses a cautious LOW one for
+  raw CD reads and riplocked movie DVDs. But do not be tempted to request
+  far MORE than the drive can do: on this drive that made the firmware
+  thrash (seek-per-sector, loud head hunting, one sector per second). The
+  numbers live in the Speeds table at the top of disc-archive.ps1.
+  The first pass only MAPS the damage - the refine passes afterwards are
+  what recover it, and those already drop to 4x, 2x and 1x where slow
+  reading actually helps - so the mapping pass can afford to go fast.
+
+  Speed does not cost you quality: anything the fast pass fails to read is
+  re-read slowly by the refine passes, and every byte is checked against the
+  disc's own checksums and the recorded hashes afterwards.
+
+  Read slower (-Speed 4) when you can SEE the disc is in trouble: deep scratches,
+  haze, a warp you can spot by sighting along it, or - most important - any
+  hairline crack near the centre hole. A cracked disc can shatter at high RPM,
+  and that is the one failure with no recovery.
+
+  For CDs the script also watches the error rate as it reads, and backs off on
+  its own if the disc is clearly struggling - first to 12x, then 6x. (This
+  watch is CD-only; DVDs and Blu-rays run at their requested speed.) It is
+  deliberately hard to trigger, and needs BOTH of these at once:
+
+     - more than 2% of sectors have errors, AND
+     - those errors are spread over more than 30% of the disc
+
+  Both conditions matter. A copy-protection ring is dense but sits in one narrow
+  band, and a scratch is one small cluster - neither is helped by reading slower,
+  so neither triggers it. Only a genuinely struggling read looks like errors
+  everywhere. For scale, a healthy disc measured 0.003% with everything inside a
+  0.6% span; the trigger is hundreds of times above that.
+
+  If dumps start failing or the drive disappears mid-read, that is your USB
+  link struggling rather than the disc. Force -Speed 8 and use a rear port.
+
+
+--------------------------------------------------------------------------------
+  THE extras FOLDER
+--------------------------------------------------------------------------------
+
+  You should not normally need these - RIP.bat already does all of it. They
+  exist for the times something needs doing on its own, after the fact.
+
+  RESCUE.bat       A disc came out with REAL damage. Put it in a DIFFERENT
+                   drive and run this; it merges whatever the new drive can
+                   read into the existing dump. Never destroys good data, so
+                   run it as often as you like, with as many drives as you own.
+
+  VERIFY.bat       Re-hashes the WHOLE archive against the stored .dat files.
+                   No disc needed. Run it every few months to catch bit rot,
+                   a failing hard drive, or a bad cable.
+
+  VERIFY-DISC.bat  Runs the second-read comparison on one disc on its own.
+
+  MAKE-ISO.bat     Makes the mountable .iso for one disc on its own.
+
+  FINISH.bat       Splits, hashes and re-reports a dump already on disk -
+                   regenerating the paperwork without touching the drive.
+                   NOT for interrupted rips: those want the disc back in and
+                   RIP.bat with the same name, choosing [C] Continue - it
+                   resumes exactly where the read stopped.
+
+  INDEX.bat        Prints everything archived so far, colour-coded.
+
+  ANALYZE.bat      Re-runs the analysis over EVERY dump already on disk - no
+                   disc needed, nothing re-ripped. Each dump gets a
+                   _CONTENTS.txt manifest (every file inside the image, plus
+                   the disc's mastering date - the answer to "which disc had
+                   X on it?"), and the screen shows the current analysis:
+                   DVD-Video recognition, damage verdict, and WHERE on the
+                   physical disc any damage sits. Run it once after updating
+                   these scripts so old rips get the new information too.
+                   Existing _REPORT.txt files are never touched.
+
+  MAKE-MOVIE-LIBRARY.bat
+                   Builds Q:\MovieLibrary for Kodi: one folder per video disc
+                   with a hardlink to the archived .iso (no extra disk space).
+                   Re-run it after ripping new movies; it refreshes and prunes.
+
+  SHUTDOWN-WHEN-DONE.bat
+                   Arm it when the LAST disc of the night goes in: shuts the
+                   PC down once ripping has been finished and quiet for 12
+                   minutes. Aborts itself if a new disc starts during the
+                   3-minute countdown. Log: extras\_watchdog.txt.
+
+
+--------------------------------------------------------------------------------
+  WHAT IT DOES TO EACH DISC
+--------------------------------------------------------------------------------
+
+  1. Works out CD / DVD / Blu-ray and picks a sensible read speed.
+  2. PASS 0 - a fast dump with only a few retries. This pass MAPS the damage,
+     it does not try to fix it. Getting a damage map quickly is the point.
+  3. For DVDs it pulls the CSS keys while the disc is still in the drive.
+  4. Checks whether the disc is actually damaged. If it is clean, it skips
+     straight to the end - no time wasted.
+  5. If it IS damaged: escalating refine passes, each slower than the last.
+     The first pass is a quick calibration - it measures how slow THIS disc
+     in THIS drive really is - and every later pass gets its retry count
+     sized to fit the remaining 60-minute budget. Only the bad sectors get
+     re-read; good reads are merged in. It stops early by itself as soon as
+     two passes in a row recover nothing, so one hopeless disc cannot eat
+     your whole evening.
+  6. Splits into BIN/CUE and hashes everything.
+  7. Writes a .iso you can mount by double-clicking it.
+  8. Re-reads what it just wrote and checks it against those hashes, which
+     catches a bad write to the archive drive.
+  9. Reads the disc a SECOND time, independently, and compares the two reads
+     sector by sector. If they agree, nothing in your archive rests on one
+     lucky read. If the second read finds sectors the first missed, it says
+     so and tells you to run RESCUE.bat.
+
+  Everything lands in one folder per disc, with a _REPORT.txt telling you in
+  plain language whether the dump is perfect.
+
+
+--------------------------------------------------------------------------------
+  WHAT IT WORKS OUT ABOUT EACH DISC
+--------------------------------------------------------------------------------
+
+  After building the image it reads the image back and tells you:
+
+  FILESYSTEMS   ISO9660 / Joliet volume name, file and folder counts, and
+                whether the disc is a HYBRID that also carries a Macintosh
+                HFS volume - common on children's and education titles, where
+                the same CD boots on both a PC and an old Mac. It reports the
+                Mac volume name, size, creation date and where it starts.
+
+  INTEGRITY     Every Mode 1 CD sector carries a CRC-32 (its EDC) written by
+                the pressing plant. The script recomputes all of them and
+                confirms each readable sector still matches the checksum
+                pressed onto the disc. That is what "VERIFIED" in the report
+                means: not "we think it read OK", but "every byte still agrees
+                with the disc's own checksum". A sector that read without a
+                drive error but fails its EDC would be flagged loudly - that
+                is the one thing you could never spot by eye.
+
+  PROTECTION    Detects SafeDisc, SecuROM, LaserLock, StarForce, CD-Cops and
+                TAGES from the files on the disc.
+
+  DAMAGE OR BY DESIGN?  This is the important one. Old game CDs deliberately
+                contain sectors that CANNOT be read - that is how the copy
+                protection works. Those look identical to rot if you only
+                count errors. So the script looks at the shape of the errors:
+
+                  - physical damage destroys CONSECUTIVE sectors (a scratch
+                    wipes out a run of them)
+                  - protection rings are scattered single sectors inside one
+                    band, with no adjacent pairs, in space no file claims
+
+                If it decides the errors are protection it says so, marks the
+                disc COMPLETE rather than damaged, and SKIPS the refine passes
+                entirely - because no drive on earth will ever read those
+                sectors, and grinding at them for an hour achieves nothing.
+
+  FILES HIT     If sectors really are bad, it lists exactly which files they
+                land in - so you know whether you lost a save-game icon or the
+                main executable.
+
+
+--------------------------------------------------------------------------------
+  THE FILES IN EACH DISC FOLDER  --  DO NOT DELETE ANY OF THEM
+--------------------------------------------------------------------------------
+
+  *.bin / *.cue   The CD image. This is what you mount or burn.
+  *.iso           The DVD / Blu-ray image.
+  *.state         The damage map: a status byte per unit of the image saying
+                  whether that piece is real data or filler. (CD tracks this per
+                  4-byte sample, so the file runs ~588 bytes per sector and can
+                  reach a few hundred MB - that is normal.) This is how future-you
+                  knows what is trustworthy, and it is what lets RESCUE.bat pick
+                  up where the last drive gave up.
+  *.log           Everything redumper did and saw. The authoritative record.
+  *.scram/.sub    The raw CD read, subchannel included. Keeps every scrap of
+                  data the drive gave up, including the bits a BIN cannot hold.
+  *.dat           The hashes. VERIFY.bat compares against this.
+  *.toc/.fulltoc/.cdtext   Disc structure and CD-TEXT.
+  * (mountable).iso   The double-clickable convenience copy of a data CD
+                  (built from the .bin; safe to delete and remake any time).
+  _CONTENTS.txt   Every file inside the image, plus the disc's mastering
+                  date - the answer to "which disc had X on it?".
+  _REPORT.txt     Human-readable summary, including the proof sections.
+
+  The .state, .log and .scram files are what separate an archive from a copy.
+  They are small. Keep them forever.
+
+
+--------------------------------------------------------------------------------
+  HOW TO READ THE RED TEXT (before it gives you a heart attack)
+--------------------------------------------------------------------------------
+
+  Red error lines DURING a rip are the damage MAP being drawn - finding and
+  recording every bad sector is the dump pass's entire job, so red scrolling
+  past means the mapping is WORKING. It is not the verdict on your archive.
+
+  The verdict comes from three checks that run afterwards, none of which
+  trust the drive's word for anything:
+
+  1. Every recovered data sector is re-verified against the CRC checksum
+     pressed into the disc at the factory. Garbage cannot pass that test.
+  2. The finished files are hashed and re-checked from disk.
+  3. The disc is read a SECOND time and compared byte for byte.
+
+  So judge every disc by the last lines of its summary and by _REPORT.txt -
+  the "proven" line tells you exactly how many sectors are mathematically
+  verified. A disc can scream five thousand red lines on the way to a
+  PERFECT verdict (the refine passes recover the map), and a disc with a
+  deliberate protection ring will always show red that means nothing at all.
+
+  Red that DOES matter always ends up named in the report: SUSPECT (silent
+  corruption), INCOMPLETE (dump interrupted), a files-hit list, or a
+  drive-side error warning. If the report does not raise it, the red was
+  process, not loss.
+
+--------------------------------------------------------------------------------
+  A CRACKED DISC  --  STOP. READ THIS FIRST.
+--------------------------------------------------------------------------------
+
+  A crack - especially one starting at the centre hole - is the one failure
+  with NO recovery path if it goes wrong. Centrifugal stress concentrates at
+  the hub, the crack GROWS with every spin, and at ripping speed a cracked
+  disc can shatter inside the drive: the disc is gone forever and the drive
+  may go with it.
+
+  The rules:
+
+  1. The moment you SEE a crack, stop spinning the disc. Close any rip in
+     progress. Eject gently.
+  2. Decide whether to attempt ONE careful read:   RIP.bat -Fragile
+     Everything runs at 1x (a few hundred RPM instead of thousands), there
+     is exactly one full read, and nothing restarts or re-reads at speed.
+     At 1x a CD takes over an hour. That is the price; pay it.
+  3. Do it SOON. Cracks grow with time, temperature swings and handling -
+     the disc will never be more readable than it is today.
+  4. Afterwards, retire the disc. The image is the artifact now. Store the
+     disc flat and never spin it again; every further attempt risks the
+     shatter that loses everything.
+
+  What to expect: the crack line itself is thin - each revolution it ruins a
+  small arc, and the sectors directly on the line may be gone for good. But
+  most of the data BETWEEN crack crossings usually reads at 1x, the .state
+  map records exactly what was recovered, and the report tells you which
+  files (if any) were hit.
+
+--------------------------------------------------------------------------------
+  WHEN A DISC COMES OUT "USABLE" (real damage)
+--------------------------------------------------------------------------------
+
+  That is not a failure. You still have a usable image; some sectors are
+  filler. In order of how much they actually help:
+
+  1. Put the disc in a DIFFERENT drive and run RESCUE.bat.
+     This is by far the biggest lever. Different drives fail on different
+     sectors, and redumper merges the results. A disc that is 400 sectors
+     short in one drive is often perfect after two or three drives.
+  2. Clean the disc. Warm water, mild soap, lint-free cloth, wipe from the
+     centre STRAIGHT OUT to the edge - never in circles.
+  3. Try the drive on a different USB port, or a rear port, or USB 2.0.
+     USB optical enclosures drop out under sustained raw reads.
+  4. Run RESCUE.bat again on the same drive. Sometimes a cold drive and a
+     warm drive disagree about what is readable.
+
+  Re-running RESCUE.bat can only ever improve a dump. It never overwrites
+  good sectors with bad ones.
+
+
+--------------------------------------------------------------------------------
+  HOW DO I ACTUALLY USE A RIP?
+--------------------------------------------------------------------------------
+
+  A .bin + .cue is a RAW image: 2352 bytes per sector including the disc's
+  error-correction data. It is the archival master. Windows cannot mount it.
+
+  EASIEST      Run MAKE-ISO.bat, then double-click the .iso in Explorer. It
+               mounts as a drive letter with no extra software. Works for any
+               plain data CD, which is nearly all game and software discs.
+
+  MIXED DISCS  If the disc has audio tracks (a game with CD music, or a music
+               CD), an ISO cannot hold them. Install WinCDEmu - it is free and
+               open source - and right-click the .cue to mount it properly.
+
+  MAC SIDE     On a hybrid disc the Mac HFS half is invisible to Windows. Use
+               HFSExplorer to browse it, or attach the image to a Macintosh
+               emulator such as Basilisk II or SheepShaver.
+
+  WILL AN OLD GAME ACTUALLY RUN?
+               Installing from a mounted image usually works fine. Getting the
+               game to RUN afterwards is a different matter on a protected
+               disc, and it is worth knowing why:
+
+                 - SafeDisc and similar schemes work by checking that certain
+                   sectors CANNOT be read. A mounted image has every sector
+                   readable, so the check fails by design. No image format can
+                   reproduce a deliberately unreadable sector.
+                 - Worse, Windows 10 and 11 refuse to load secdrv.sys, the
+                   SafeDisc driver, because Microsoft disabled it in 2015 over
+                   a security hole. So even the ORIGINAL disc will not run the
+                   game on a modern PC without help.
+
+               Your options are a no-CD patch for that specific title, a
+               virtual drive that emulates protection (Alcohol, Daemon Tools),
+               or running the game in a Windows 98/XP virtual machine. None of
+               that changes the archive - the rip is still a correct, complete
+               preservation copy, which is the point of making it.
+
+
+--------------------------------------------------------------------------------
+  THINGS WORTH KNOWING
+--------------------------------------------------------------------------------
+
+  THE CONSOLE WINDOW
+    The script owns the display while redumper runs. Three things follow:
+
+    - AUTO-SCROLL IS ENFORCED. If you scroll up to read something, the view
+      snaps back to the newest output as soon as anything new is printed, so
+      the live progress is always on screen.
+    - REPEATED CHATTER IS FILTERED. A warning redumper repeats on every
+      command (the "drive not found in the database" complaint especially)
+      is shown ONCE per session; floods of near-identical lines collapse
+      after 8. This is display only - the .log always keeps every line.
+    - CLICKING THE WINDOW CANNOT FREEZE A RIP. QuickEdit mode (where one
+      stray click pauses all output until a key is pressed) is turned off
+      while the script runs and restored when it exits. To copy text from
+      the window while it runs, right-click the title bar > Edit > Mark.
+
+    If redumper goes quiet for a few seconds you will see a one-line
+    "working hh:mm:ss  N MB read" life sign instead of a frozen screen.
+
+    RESIZING THE WINDOW MID-RIP IS SAFE. The progress line re-measures the
+    window on every redraw and never writes wider than it, so dragging the
+    window smaller no longer shatters the display into stair-stepped
+    fragments. (A resize can leave one or two stray lines from the moment
+    of the drag itself - cosmetic only, the log is untouched.)
+
+    EVERY LONG STAGE SHOWS "ETA m:ss" - a live estimated time to completion
+    measured from the actual speed of the last ~90 seconds. It appears on
+    the redumper progress line (dump, refine, split, hash, read-back) and
+    on the script's own passes (re-hashing images, checking every sector's
+    checksum, comparing the two reads, building the mountable copy). It
+    needs a few seconds of measurement before it shows up, resets when a
+    new stage starts, and speeds up as the drive does - the number
+    tightening over time is normal, not a glitch.
+
+  SAME NAME, DIFFERENT DISC
+    Naming a new disc the same as an existing dump is the classic way an
+    archive eats itself, so there are three layers of protection:
+    1. If the inserted disc's volume label does not match the existing
+       dump's, the script says so up front and recommends [D] - give the
+       new disc its own name. Overwriting a DIFFERENT disc's dump takes a
+       deliberate choice with a warning in front of it.
+    2. If you choose Continue with the wrong disc anyway, redumper itself
+       compares the disc's table of contents against the dump and refuses
+       to merge two different discs.
+    3. If a dump is being written by another window at that moment, the
+       name is refused outright.
+    The reverse mistake - the SAME disc ripped under two different names -
+    wastes space but hurts nothing; INDEX.bat spots it by comparing image
+    hashes and lists byte-identical dumps at the bottom.
+
+  OTHER STATUSES YOU WILL SEE
+    COMPLETE (trailing only)  only the disc's final, physically unreachable
+                              sector(s) are missing. Every file is intact.
+    COMPLETE except LBA 0     the drive's pre-gap limit; everything else read.
+    PROTECTED (as pressed)    the "bad" sectors are the copy protection
+                              working as designed. The dump is complete.
+    INCOMPLETE (dump interrupted)
+                              the rip stopped partway. Re-insert the disc,
+                              run RIP.bat with the same name, choose
+                              [C] Continue - it resumes where it stopped.
+
+  WHERE IS MY ARCHIVE?
+    It was picked automatically - the fixed drive with the most free space,
+    or an existing DiscArchive folder if you already had one. The path is
+    printed at the top of every run and remembered in archive-settings.json.
+    To move it: RIP.bat -OutRoot "X:\SomeWhere"   (or delete that json file).
+
+  DVD MOVIES
+    Commercial DVDs are CSS-encrypted. The ISO is a correct, complete archive
+    and any CSS keys are recorded in the .log (redumper does not write a
+    separate key file). Windows' own player will refuse the ISO; VLC and
+    MPC-HC play it directly with no fuss. That is normal.
+
+  THE "SUSPECT (silent corruption)" STATUS
+    A disc can read without a single drive error and still be wrong: every
+    data sector carries its own checksum, and a sector that reads fine but
+    fails it is silent corruption - the one fault you could never spot by
+    eye. When that happens the report says SUSPECT instead of PERFECT.
+    (SafeDisc discs corrupt some checksums on purpose; those are recognised
+    and reported PROTECTED, not SUSPECT.) For a genuine SUSPECT: clean the
+    disc and re-rip. If it comes back SUSPECT again, the corruption is
+    pressed into or rotted onto the disc itself, and the dump faithfully
+    preserves what is there.
+
+
+--------------------------------------------------------------------------------
+  WHAT YOU GET FOR A DVD OR BLU-RAY (it differs from a CD)
+--------------------------------------------------------------------------------
+
+  <name>.iso           The image. Double-click it in Explorer to mount it -
+                       no conversion needed, unlike a CD's .bin/.cue.
+  <name>.state         The damage map, one byte per sector. Keep it.
+  <name>.log           Everything redumper did and saw, CSS keys included.
+  <name>.physical      DVD Physical Format Information: disc type, how many
+                       layers, and the LAYER BREAK position. On a dual-layer
+                       disc that number is part of the disc's identity.
+  <name>.manufacturer  Disc Manufacturing Information.
+  <name>.bca           Burst Cutting Area, only on discs that have one.
+  <name>.dat           The hashes, written by this script.
+  _REPORT.txt          The plain-language summary.
+
+  You will NOT see .scram, .subcode, .toc, .fulltoc, .cue or .bin - those are
+  CD-only. There is nothing to split on a DVD; the ISO is already the image.
+
+  ONE HONEST LIMITATION
+    The "every sector passes its own checksum" test is CD-only. A CD sector
+    carries its own CRC inside the data you receive, so it can be re-checked
+    afterwards. On a DVD the error correction is handled inside the drive and
+    stripped before the data reaches you, so there is no per-sector checksum
+    left in the ISO to verify against. For DVDs the real checks are the .state
+    damage map, the hash check, and VERIFY-DISC.bat - reading the disc a second
+    time and comparing byte for byte. That last one is the strongest evidence
+    available for a DVD, and it is worth using on the ones you care about.
+
+  OLD WINDOWS GAME CDs
+    Some have deliberate bad sectors as copy protection. Errors on those discs
+    are the disc working as designed, not damage - the protection scan in step
+    6 will name it in the log.
+    A few also carry a fake TOC claiming the disc is far bigger than it is,
+    which makes pass 0 crawl for hours. If a dump seems to run forever on a
+    game CD, stop it and run:   RIP.bat -LbaEndBySubcode
+
+  AUDIO CDs
+    They have no volume label, so you will have to type the name yourself.
+    Audio tracks also carry no per-sector checksums, so the "every sector
+    passes its own checksum" test does not apply - the report says so plainly
+    instead of raising false alarms. The .state map and the read-back
+    comparison are the integrity evidence for an audio disc.
+
+  YOUR DRIVE
+    The HL-DT-ST BD-RE BU40N is on redumper's recommended drive list, which
+    is about as good as consumer hardware gets. redumper's database entry is
+    for firmware 1.00 and this unit reports 1.05, so redumper alone would
+    fall back to a generic profile - the script fixes that automatically:
+    the DriveProfiles table applies the full database configuration (pre-gap
+    reading to LBA -135, MediaTek lead-out cache) to every command. The
+    "drive not found in the database" warning is therefore harmless here.
+    -AutoDetectDrive is only for OTHER unrecognised drives without a profile.
+
+  IF POWERSHELL IS BLOCKED
+    The .bat files already pass -ExecutionPolicy Bypass, so this should never
+    come up. If it somehow does, right-click disc-archive.ps1 -> Properties ->
+    tick "Unblock".
+
+
+--------------------------------------------------------------------------------
+  ADVANCED (all optional, all passed straight through the .bat files)
+--------------------------------------------------------------------------------
+
+  RIP.bat -OutRoot "X:\Archive"    put the archive somewhere else
+  RIP.bat -Drive F:                force a specific drive
+  RIP.bat -Type CD                 skip media auto-detection
+  RIP.bat -Name "Pixeline 7"       name the first disc up front
+  RIP.bat -NoEject                 do not eject when finished
+  RIP.bat -LbaEndBySubcode         for fake-TOC protected game CDs
+  RIP.bat -AutoDetectDrive         probe an unrecognised drive's sector order
+  RIP.bat -Once                    do one disc and exit instead of looping
+  RIP.bat -Overwrite               redump from scratch without asking, even if
+                                   a dump of that name already exists
+  RESCUE.bat -ForceRefine          skip the TOC check (ONLY if you are certain
+                                   it is the same disc - a mismatched TOC
+                                   otherwise means a DIFFERENT disc)
+
+
+================================================================================

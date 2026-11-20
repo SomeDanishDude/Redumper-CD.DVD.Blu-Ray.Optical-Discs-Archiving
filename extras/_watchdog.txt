@@ -1,0 +1,31 @@
+2026-08-29 01:23:15  watchdog armed - will SHUT DOWN the PC when the current rip completes.
+2026-08-29 01:23:15  watching: Q:\DiscArchive   (cancel: kill this process, or 'shutdown /a' in the countdown)
+2026-08-29 01:53:15  'Pingu Kongen Pingu' is COMPLETE: report written after the log, redumper idle, archive quiet 3.5 min.
+2026-08-29 01:53:15  SHUTDOWN in 60 seconds. Run  shutdown /a  to cancel.
+2026-08-29 22:59:43  watchdog armed - will SHUT DOWN the PC when the current rip completes.
+2026-08-29 22:59:43  watching: Q:\DiscArchive   (cancel: kill this process, or 'shutdown /a' in the countdown)
+2026-08-29 23:33:14  'Tom Jerry Once Upon A Tomcat' is COMPLETE: report written after the log, redumper idle, archive quiet 3.3 min.
+2026-08-29 23:33:14  SHUTDOWN in 60 seconds. Run  shutdown /a  to cancel.
+2026-08-30 23:45:39  watchdog armed - will SHUT DOWN the PC once ripping stops for 12 minutes.
+2026-08-30 23:45:39  ARM THIS ONLY WHEN THE LAST DISC OF THE NIGHT IS IN THE DRIVE.
+2026-08-30 23:45:39  watching: Q:\DiscArchive   (cancel: kill this process, or 'shutdown /a' in the countdown)
+2026-08-31 01:47:41  'Asterix og Vikingerne' is COMPLETE: report newer than every log, redumper idle, archive quiet 12.3 min.
+2026-08-31 01:47:41  SHUTDOWN in 3 minutes. Run  shutdown /a  to cancel.
+2026-09-01 00:46:40  watchdog armed - will SHUT DOWN the PC once ripping stops for 12 minutes.
+2026-09-01 00:46:40  ARM THIS ONLY WHEN THE LAST DISC OF THE NIGHT IS IN THE DRIVE.
+2026-09-01 00:46:40  watching: Q:\DiscArchive   (cancel: kill this process, or 'shutdown /a' in the countdown)
+2026-09-01 01:51:42  'Garfield I Den Virkelige Verden' is COMPLETE: report newer than every log, redumper idle, archive quiet 12.5 min.
+2026-09-01 01:51:42  SHUTDOWN in 3 minutes. Run  shutdown /a  to cancel.
+2026-09-02 22:23:17  watchdog armed - will SHUT DOWN the PC once ripping stops for 12 minutes.
+2026-09-02 22:23:17  ARM THIS ONLY WHEN THE LAST DISC OF THE NIGHT IS IN THE DRIVE.
+2026-09-02 22:23:17  watching: Q:\DiscArchive   (cancel: kill this process, or 'shutdown /a' in the countdown)
+2026-09-04 01:42:47  watchdog armed - will SHUT DOWN the PC once ripping stops for 12 minutes.
+2026-09-04 01:42:47  ARM THIS ONLY WHEN THE LAST DISC OF THE NIGHT IS IN THE DRIVE.
+2026-09-04 01:42:47  watching: Q:\DiscArchive   (cancel: kill this process, or 'shutdown /a' in the countdown)
+2026-09-04 02:14:19  'Kidz Børns Bedste Underholding 2 Timer' is COMPLETE: report newer than every log, redumper idle, archive quiet 12.4 min.
+2026-09-04 02:14:19  SHUTDOWN in 3 minutes. Run  shutdown /a  to cancel.
+2026-09-06 23:35:36  watchdog armed - will SHUT DOWN the PC once ripping stops for 12 minutes.
+2026-09-06 23:35:36  ARM THIS ONLY WHEN THE LAST DISC OF THE NIGHT IS IN THE DRIVE.
+2026-09-06 23:35:36  watching: Q:\DiscArchive   (cancel: kill this process, or 'shutdown /a' in the countdown)
+2026-09-07 00:32:38  'Flyvemaskiner' is COMPLETE: report newer than every log, redumper idle, archive quiet 12.0 min.
+2026-09-07 00:32:38  SHUTDOWN in 3 minutes. Run  shutdown /a  to cancel.
